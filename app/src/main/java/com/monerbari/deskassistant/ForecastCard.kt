@@ -24,9 +24,12 @@ import java.time.format.DateTimeFormatter
 
 private val dayFormatter = DateTimeFormatter.ofPattern("EEE")
 
-/** The FORECAST card: up to 4 days, each with day name, icon, high and low. */
+/** The FORECAST card: the next 4 days after [today], each with day name, icon, high and low. */
 @Composable
-fun ForecastCard(days: List<DayWeather>, modifier: Modifier = Modifier) {
+fun ForecastCard(days: List<DayWeather>, today: LocalDate, modifier: Modifier = Modifier) {
+    // Only days after today. Matching by date (not just dropping the first) keeps it right
+    // between midnight and the next fetch, when the first saved day is already yesterday.
+    val coming = days.filter { LocalDate.parse(it.date).isAfter(today) }.take(4)
     DeskCard(
         label = "Forecast",
         labelColor = DeskColors.TextDim,
@@ -39,9 +42,9 @@ fun ForecastCard(days: List<DayWeather>, modifier: Modifier = Modifier) {
                 .weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            days.take(4).forEachIndexed { index, day ->
+            coming.forEach { day ->
                 ForecastDay(
-                    name = if (index == 0) "Today" else LocalDate.parse(day.date).format(dayFormatter),
+                    name = LocalDate.parse(day.date).format(dayFormatter),
                     day = day,
                     modifier = Modifier.weight(1f)
                 )
@@ -87,9 +90,11 @@ fun ForecastCardPreview() {
         DayWeather("2026-12-28", 25.2, 14.3, 3, 20, "2026-12-28T06:39", "2026-12-28T17:21", 38520.0, 4.8),
         DayWeather("2026-12-29", 24.8, 14.9, 61, 67, "2026-12-29T06:39", "2026-12-29T17:21", 38520.0, 3.2),
         DayWeather("2026-12-30", 25.9, 13.6, 0, 0, "2026-12-30T06:40", "2026-12-30T17:22", 38520.0, 5.4),
+        DayWeather("2026-12-31", 26.3, 14.0, 1, 5, "2026-12-31T06:40", "2026-12-31T17:22", 38520.0, 5.3),
     )
     ForecastCard(
         days = sample,
+        today = LocalDate.of(2026, 12, 27),
         modifier = Modifier
             .background(DeskColors.Background)
             .padding(8.dp)

@@ -30,6 +30,7 @@ object DeskColors {
     val Orange = Color(0xFFFB923C)
     val Rain = Color(0xFF64B5F6)
     val Weekend = Color(0xFFF87171)
+    val Charging = Color(0xFF4ADE80)
 
     // Projects: accent for borders and text, tint for tile fills
     val Office = Color(0xFF60A5FA)

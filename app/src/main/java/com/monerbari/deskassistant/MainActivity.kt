@@ -1,8 +1,11 @@
 package com.monerbari.deskassistant
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -143,6 +146,16 @@ fun DeskScreen(modifier: Modifier = Modifier) {
             kotlinx.coroutines.delay(waitMinutes.minutes)
         }
     }
+    // Meetings from the phone's calendar, once you've allowed access
+    var calendarAllowed by remember { mutableStateOf(hasCalendarPermission(context)) }
+    val calendarPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> calendarAllowed = granted }
+    var meetings by remember { mutableStateOf(emptyList<Meeting>()) }
+    // Re-read once a minute: cheap, local, and picks up meetings added on the phone or synced
+    LaunchedEffect(minute, calendarAllowed) {
+        if (calendarAllowed) meetings = upcomingMeetings(context)
+    }
     // Which page is showing. rememberSaveable keeps it if Android rebuilds the screen.
     var page by rememberSaveable { mutableStateOf(Page.Home) }
     // The focus session, kept on the phone so a restart doesn't lose it
@@ -191,6 +204,12 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 .fillMaxHeight()
                 .padding(start = 12.dp, top = 8.dp)
         ) {
+            // Battery and Wi-Fi, small and dim above the clock
+            StatusLine(
+                battery = rememberBatteryState(),
+                wifi = rememberWifiConnected(),
+                modifier = Modifier.padding(start = 4.dp)
+            )
             Text(
                 text = time,
                 fontSize = 104.sp,
@@ -217,6 +236,20 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(12.dp))
                 NetworkWarning(savedAt = weatherFrom)
             }
+
+            // Next meeting at the bottom of the column
+            Spacer(Modifier.weight(1f))
+            NextMeetingCard(
+                meetings = meetings,
+                now = minute,
+                hasPermission = calendarAllowed,
+                onAllowCalendar = {
+                    calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+            )
         }
 
         // Right: Focus card on top, Sun & Moon and Forecast below
@@ -249,6 +282,7 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 )
                 ForecastCard(
                     days = weather,
+                    today = minute.toLocalDate(),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()

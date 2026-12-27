@@ -81,7 +81,7 @@ suspend fun downloadWeather(): String = withContext(Dispatchers.IO) {
             "&daily=temperature_2m_max,temperature_2m_min,weather_code," +
             "precipitation_probability_max,sunrise,sunset,daylight_duration,uv_index_max" +
             "&timezone=Asia%2FDhaka" +
-            "&forecast_days=4"
+            "&forecast_days=5"
     // Give up after 15 s instead of waiting forever on a bad connection
     val connection = URL(url).openConnection() as HttpURLConnection
     connection.connectTimeout = 15_000
