@@ -50,8 +50,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             DeskAssistantTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
+                    DeskScreen(
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -62,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
+fun DeskScreen(modifier: Modifier = Modifier) {
     val activity = LocalContext.current as android.app.Activity
     var lastLevel by remember { mutableFloatStateOf(-1f) }
     val formatter = remember {
@@ -81,6 +80,9 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         while (true) {
             val now = java.time.LocalTime.now()
+            time = now.format(formatter)
+            date = java.time.LocalDate.now().format(dateFormatter)
+
             val night = now.hour !in 9..<18
             val level = if (night) 0.05f else 0.2f
             if (level != lastLevel) {
@@ -149,8 +151,8 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 
 @Preview(showBackground = true)
 @Composable
-fun GreetingPreview() {
+fun DeskScreenPreview() {
     DeskAssistantTheme {
-        Greeting("Android")
+        DeskScreen()
     }
 }
