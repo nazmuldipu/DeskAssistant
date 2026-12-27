@@ -191,15 +191,14 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            DeskCard(
-                label = "Focus",
-                labelColor = DeskColors.Pink,
+            FocusCard(
+                now = minute,
+                onStart = { minutes -> android.util.Log.d("Focus", "start $minutes min") },
+                onOpenOffice = { android.util.Log.d("Focus", "open Office") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)
-            ) {
-                Text("Project tiles and start buttons", color = DeskColors.TextDim, fontSize = 13.sp)
-            }
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
