@@ -2,6 +2,7 @@ package com.monerbari.deskassistant
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -22,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -141,6 +143,39 @@ fun DeskScreen(modifier: Modifier = Modifier) {
             kotlinx.coroutines.delay(waitMinutes.minutes)
         }
     }
+    // Which page is showing. rememberSaveable keeps it if Android rebuilds the screen.
+    var page by rememberSaveable { mutableStateOf(Page.Home) }
+    // The focus session, kept on the phone so a restart doesn't lose it
+    val sessionStore = remember { SessionStore(context) }
+    var session by remember { mutableStateOf(sessionStore.load()) }
+    // Every change goes through here, so the screen and the saved copy always agree
+    fun changeSession(new: FocusSession?) {
+        session = new
+        if (new == null) sessionStore.clear() else sessionStore.save(new)
+    }
+    // Store only the end time; the ring works out what's left from it
+    val startSession = { minutes: Int ->
+        changeSession(FocusSession.start(minutes))
+        page = Page.Office
+    }
+    // The system back gesture returns to Home (and only does something on the Office page)
+    BackHandler(enabled = page == Page.Office) { page = Page.Home }
+
+    if (page == Page.Office) {
+        OfficePage(
+            time = time,
+            date = minute.toLocalDate(),
+            session = session,
+            onStart = startSession,
+            onPause = { changeSession(session?.pause()) },
+            onResume = { changeSession(session?.resume()) },
+            onStop = { changeSession(null) },
+            onBack = { page = Page.Home },
+            modifier = modifier
+        )
+        return
+    }
+
     // Whole screen: clock block on the left, cards on the right
     Row(
         modifier = modifier
@@ -193,8 +228,8 @@ fun DeskScreen(modifier: Modifier = Modifier) {
         ) {
             FocusCard(
                 now = minute,
-                onStart = { minutes -> android.util.Log.d("Focus", "start $minutes min") },
-                onOpenOffice = { android.util.Log.d("Focus", "open Office") },
+                onStart = startSession,
+                onOpenOffice = { page = Page.Office },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)
