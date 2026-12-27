@@ -27,14 +27,15 @@ import com.monerbari.deskassistant.ui.theme.DeskColors
 private val CardShape = RoundedCornerShape(16.dp)
 
 /**
- * A rounded dark card with a small coloured label at the top,
+ * A rounded dark card with an optional small coloured label at the top,
  * an optional dim note on the right, and any content below.
+ * With neither label nor note, the card is just the rounded box.
  */
 @Composable
 fun DeskCard(
-    label: String,
-    labelColor: Color,
     modifier: Modifier = Modifier,
+    label: String? = null,
+    labelColor: Color = DeskColors.TextDim,
     trailing: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -45,23 +46,25 @@ fun DeskCard(
             .border(1.dp, DeskColors.Border, CardShape)
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label.uppercase(),
-                color = labelColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.5.sp,
-                modifier = Modifier.weight(1f)
-            )
-            if (trailing != null) {
-                Text(text = trailing, color = DeskColors.TextDim, fontSize = 11.sp)
+        if (label != null || trailing != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label?.uppercase().orEmpty(),
+                    color = labelColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (trailing != null) {
+                    Text(text = trailing, color = DeskColors.TextDim, fontSize = 11.sp)
+                }
             }
+            Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(8.dp))
         content()
     }
 }

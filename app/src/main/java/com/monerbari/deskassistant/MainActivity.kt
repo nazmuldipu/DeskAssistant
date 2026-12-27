@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,6 +36,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.monerbari.deskassistant.ui.theme.DeskAssistantTheme
 import com.monerbari.deskassistant.ui.theme.DeskColors
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,12 +80,18 @@ fun DeskScreen(modifier: Modifier = Modifier) {
     var date by remember {
         mutableStateOf(java.time.LocalDate.now().format(dateFormatter))
     }
-    var weather by remember { mutableStateOf<List<DayWeather>>(emptyList()) }
+    // Current time to the minute, for cards that need a real time (sun position)
+    var minute by remember {
+        mutableStateOf(java.time.LocalDateTime.now().withSecond(0).withNano(0))
+    }
+    var forecast by remember { mutableStateOf<Forecast?>(null) }
+    val weather = forecast?.days.orEmpty()
     LaunchedEffect(Unit) {
         while (true) {
             val now = java.time.LocalTime.now()
             time = now.format(formatter)
             date = java.time.LocalDate.now().format(dateFormatter)
+            minute = java.time.LocalDateTime.now().withSecond(0).withNano(0)
 
             val night = now.hour !in 9..<18
             val level = if (night) 0.05f else 0.2f
@@ -99,15 +105,22 @@ fun DeskScreen(modifier: Modifier = Modifier) {
             kotlinx.coroutines.delay(1000.milliseconds)
         }
     }
+    // Weather: every hour when it works; after a failure retry in 1, 2, 4, 8, then 15 minutes
     LaunchedEffect(Unit) {
+        var retryMinutes = 1L
         while (true) {
-            try {
-                weather = fetchWeather()
-                android.util.Log.d("Weather", "got ${weather.size} days: $weather")
+            val waitMinutes = try {
+                forecast = fetchWeather()
+                android.util.Log.d("Weather", "got $forecast")
+                retryMinutes = 1
+                60L
             } catch (e: Exception) {
-                android.util.Log.e("Weather", "failed", e)
+                android.util.Log.e("Weather", "failed, retrying in $retryMinutes min", e)
+                val wait = retryMinutes
+                retryMinutes = minOf(retryMinutes * 2, 15)
+                wait
             }
-            kotlinx.coroutines.delay((60 * 60 * 1000L).milliseconds)
+            kotlinx.coroutines.delay(waitMinutes.minutes)
         }
     }
     // Whole screen: clock block on the left, cards on the right
@@ -139,22 +152,12 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 color = DeskColors.Text
             )
 
-            // Today's weather; current temperature and description come in step 8
+            // Weather right now, once the first fetch has arrived
+            val current = forecast?.current
             val today = weather.firstOrNull()
-            if (today != null) {
+            if (current != null && today != null) {
                 Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(weatherIcon(today.code), fontSize = 28.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Dhaka", color = DeskColors.Text, fontSize = 14.sp)
-                        Text(
-                            "↑${today.max.toInt()}° ↓${today.min.toInt()}°",
-                            color = DeskColors.TextDim,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
+                NowWeather(current = current, today = today)
             }
         }
 
@@ -180,15 +183,13 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                     .weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                DeskCard(
-                    label = "Sun & Moon",
-                    labelColor = DeskColors.Amber,
+                SunMoonCard(
+                    days = weather,
+                    now = minute,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                ) {
-                    Text("Sunrise and sunset arc", color = DeskColors.TextDim, fontSize = 13.sp)
-                }
+                )
                 ForecastCard(
                     days = weather,
                     modifier = Modifier
