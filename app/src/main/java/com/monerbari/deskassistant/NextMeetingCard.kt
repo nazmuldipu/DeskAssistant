@@ -23,9 +23,14 @@ import java.time.format.DateTimeFormatter
 
 private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
 
+/** How loudly the card should speak: calm most of the day, impossible to miss when it matters. */
+private enum class Urgency { Calm, Soon, Now }
+
 /**
  * The next meeting: its title, and when it starts or how long it has left.
- * Turns orange in the last 10 minutes before it starts, and while it's running.
+ * - More than 10 minutes away: a normal card.
+ * - 10 minutes or less: orange border, larger text.
+ * - Running: filled orange.
  * Without calendar permission it asks for it instead.
  */
 @Composable
@@ -37,8 +42,18 @@ fun NextMeetingCard(
     modifier: Modifier = Modifier
 ) {
     val next = meetings.firstOrNull { it.end.isAfter(now) }
+    val urgency = when {
+        next == null -> Urgency.Calm
+        !next.start.isAfter(now) -> Urgency.Now
+        Duration.between(now, next.start).toMinutes() < 10 -> Urgency.Soon
+        else -> Urgency.Calm
+    }
+
     DeskCard(
-        modifier = if (hasPermission) modifier else modifier.clickable(onClick = onAllowCalendar)
+        modifier = if (hasPermission) modifier else modifier.clickable(onClick = onAllowCalendar),
+        background = if (urgency == Urgency.Now) DeskColors.Orange else DeskColors.Card,
+        borderColor = if (urgency == Urgency.Calm) DeskColors.Border else DeskColors.Orange,
+        borderWidth = if (urgency == Urgency.Soon) 2.dp else 1.dp
     ) {
         // Fill the card and put the two lines in its vertical middle
         Column(
@@ -55,24 +70,29 @@ fun NextMeetingCard(
                     Text("in the next 24 hours", color = DeskColors.TextFaint, fontSize = 12.sp, lineHeight = 15.sp)
                 }
                 else -> {
-                    val running = !next.start.isAfter(now)
-                    val minutesToStart = Duration.between(now, next.start).toMinutes()
-                    val soon = running || minutesToStart <= 10
+                    val calm = urgency == Urgency.Calm
+                    // Dark text on the orange fill; light text on the dark card
+                    val titleColor = if (urgency == Urgency.Now) DeskColors.Background else DeskColors.Text
+                    val whenColor = when (urgency) {
+                        Urgency.Calm -> DeskColors.TextDim
+                        Urgency.Soon -> DeskColors.Orange
+                        Urgency.Now -> DeskColors.Background
+                    }
                     Text(
                         next.title,
-                        color = DeskColors.Text,
-                        fontSize = 15.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Medium,
+                        color = titleColor,
+                        fontSize = if (calm) 15.sp else 17.sp,
+                        lineHeight = if (calm) 18.sp else 20.sp,
+                        fontWeight = if (calm) FontWeight.Medium else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        whenText(next, now, running),
-                        color = if (soon) DeskColors.Orange else DeskColors.TextDim,
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = if (soon) FontWeight.SemiBold else FontWeight.Normal
+                        whenText(next, now, running = urgency == Urgency.Now),
+                        color = whenColor,
+                        fontSize = if (calm) 12.sp else 13.sp,
+                        lineHeight = if (calm) 15.sp else 16.sp,
+                        fontWeight = if (calm) FontWeight.Normal else FontWeight.SemiBold
                     )
                 }
             }
@@ -81,7 +101,7 @@ fun NextMeetingCard(
 }
 
 /** "Now · until 15:00", "14:30 · in 42 m", "14:30 · in 1 h 12 m" or "Tomorrow 09:30". */
-private fun whenText(meeting: Meeting, now: LocalDateTime, running: Boolean): String {
+fun whenText(meeting: Meeting, now: LocalDateTime, running: Boolean): String {
     if (running) return "Now · until ${meeting.end.format(hourMinute)}"
     val start = meeting.start.format(hourMinute)
     if (meeting.start.toLocalDate() != now.toLocalDate()) return "Tomorrow $start"
@@ -91,7 +111,7 @@ private fun whenText(meeting: Meeting, now: LocalDateTime, running: Boolean): St
     return "$start · in $until"
 }
 
-@Preview(widthDp = 300, heightDp = 340)
+@Preview(widthDp = 300, heightDp = 400)
 @Composable
 private fun NextMeetingCardPreview() = DeskAssistantTheme {
     val now = LocalDateTime.of(2026, 12, 27, 13, 48)
@@ -103,8 +123,9 @@ private fun NextMeetingCardPreview() = DeskAssistantTheme {
             .padding(10.dp)
     ) {
         val card = Modifier.size(width = 264.dp, height = 72.dp)
-        NextMeetingCard(listOf(standup), now, true, {}, card)
-        NextMeetingCard(listOf(standup), now.plusMinutes(35), true, {}, card)
-        NextMeetingCard(emptyList(), now, false, {}, card)
+        NextMeetingCard(listOf(standup), now, true, {}, card)                     // calm
+        NextMeetingCard(listOf(standup), now.plusMinutes(35), true, {}, card)     // soon
+        NextMeetingCard(listOf(standup), now.plusMinutes(45), true, {}, card)     // now
+        NextMeetingCard(emptyList(), now, false, {}, card)                        // no access
     }
 }

@@ -1,7 +1,9 @@
 package com.monerbari.deskassistant
 
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.acos
@@ -11,6 +13,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -36,16 +39,9 @@ fun prayerTimes(
     // Julian date at local noon-ish, shifted by longitude, as PrayTimes does
     val jDate = julianDate(date) - longitude / (15 * 24)
 
-    // Solar noon (in hours, "sun time") for a moment t, a fraction of the day
-    fun midDay(t: Double): Double = fix(12 - sunPosition(jDate + t).equationOfTime, 24.0)
-
-    // When the sun is `angle` degrees below the horizon: before noon (ccw) or after
-    fun angleTime(angle: Double, t: Double, beforeNoon: Boolean): Double {
-        val decl = sunPosition(jDate + t).declination
-        val cosH = (-sinD(angle) - sinD(decl) * sinD(latitude)) / (cosD(decl) * cosD(latitude))
-        val hours = acosD(cosH) / 15
-        return midDay(t) + if (beforeNoon) -hours else hours
-    }
+    fun midDay(t: Double) = midDayAt(jDate, t)
+    fun angleTime(angle: Double, t: Double, beforeNoon: Boolean) =
+        angleTimeAt(jDate, latitude, angle, t, beforeNoon)
 
     // Hanafi Asr: the sun's altitude where the shadow is 2 x length + noon shadow
     fun asr(t: Double): Double {
@@ -73,6 +69,51 @@ fun prayerTimes(
             time = LocalTime.of(minutes / 60, minutes % 60)
         )
     }
+}
+
+/** Sunrise and sunset for one day, to the second. */
+data class SunTimes(val sunrise: LocalDateTime, val sunset: LocalDateTime) {
+    val daylight: Duration get() = Duration.between(sunrise, sunset)
+}
+
+/**
+ * Sunrise and sunset, calculated on the phone, so the Sun & Moon card works offline.
+ * Same algorithm as the prayer times: the sun's top edge on the horizon,
+ * allowing for the air bending its light (0.833° below the true horizon).
+ */
+fun sunTimes(
+    date: LocalDate,
+    latitude: Double = Dhaka.LAT,
+    longitude: Double = Dhaka.LON,
+    utcOffsetHours: Double = 6.0
+): SunTimes {
+    val jDate = julianDate(date) - longitude / (15 * 24)
+    fun clock(sunHours: Double): LocalDateTime {
+        val clockHours = sunHours + utcOffsetHours - longitude / 15
+        return date.atStartOfDay().plusSeconds((clockHours * 3600).roundToLong())
+    }
+    return SunTimes(
+        sunrise = clock(angleTimeAt(jDate, latitude, 0.833, 6.0 / 24, beforeNoon = true)),
+        sunset = clock(angleTimeAt(jDate, latitude, 0.833, 18.0 / 24, beforeNoon = false))
+    )
+}
+
+/** Solar noon (in hours, "sun time") for a moment t, a fraction of the day. */
+private fun midDayAt(jDate: Double, t: Double): Double =
+    fix(12 - sunPosition(jDate + t).equationOfTime, 24.0)
+
+/** When the sun is `angle` degrees below the horizon: before noon or after. */
+private fun angleTimeAt(
+    jDate: Double,
+    latitude: Double,
+    angle: Double,
+    t: Double,
+    beforeNoon: Boolean
+): Double {
+    val decl = sunPosition(jDate + t).declination
+    val cosH = (-sinD(angle) - sinD(decl) * sinD(latitude)) / (cosD(decl) * cosD(latitude))
+    val hours = acosD(cosH) / 15
+    return midDayAt(jDate, t) + if (beforeNoon) -hours else hours
 }
 
 private class SunPosition(val declination: Double, val equationOfTime: Double)

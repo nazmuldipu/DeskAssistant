@@ -3,10 +3,8 @@ package com.monerbari.deskassistant
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +25,6 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,7 +36,6 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
@@ -55,20 +51,12 @@ private val SunAtNight = Color(0xFF5A6070)
  *   ☾↑ 21:04        🌖 88%         ☾↓ 10:08
  */
 @Composable
-fun SunMoonCard(days: List<DayWeather>, now: LocalDateTime, modifier: Modifier = Modifier) {
+fun SunMoonCard(now: LocalDateTime, modifier: Modifier = Modifier) {
     DeskCard(modifier = modifier) {
-        // Pick the forecast day matching today's date, so the card is right
-        // after midnight even before the next hourly fetch.
-        val todayIndex = days.indexOfFirst { it.date == now.toLocalDate().toString() }
-            .takeIf { it >= 0 } ?: 0
-        val today = days.getOrNull(todayIndex)
-        if (today == null) {
-            Location()
-            return@DeskCard
-        }
-
-        val sunrise = LocalDateTime.parse(today.sunrise)
-        val sunset = LocalDateTime.parse(today.sunset)
+        // Calculated on the phone, so the card is complete at start-up and offline
+        val sun = remember(now.toLocalDate()) { sunTimes(now.toLocalDate()) }
+        val sunrise = sun.sunrise
+        val sunset = sun.sunset
         val isDay = now.isAfter(sunrise) && now.isBefore(sunset)
         // 0 = sunrise (left end), 1 = sunset (right end)
         val progress = when {
@@ -84,35 +72,30 @@ fun SunMoonCard(days: List<DayWeather>, now: LocalDateTime, modifier: Modifier =
         val pass = remember(now) { moonPass(now, Dhaka.LAT, Dhaka.LON) }
         val moonAt = pass?.progressAt(now)
 
-        // Arc and location share the same space; the location is drawn on top
-        Box(
+        SunArc(
+            progress = progress,
+            isDay = isDay,
+            moonProgress = moonAt,
+            moon = moon,
+            // The card has 12dp padding, so -6dp puts the top of the arc
+            // 6dp below the card's top edge.
+            arcTop = (-6).dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-        ) {
-            SunArc(
-                progress = progress,
-                isDay = isDay,
-                moonProgress = moonAt,
-                moon = moon,
-                // The card has 12dp padding, so -6dp puts the top of the arc
-                // 6dp below the card's top edge.
-                arcTop = (-6).dp,
-                modifier = Modifier.fillMaxSize()
-            )
-            Location()
-        }
+        )
         Spacer(Modifier.height(6.dp))
 
         // Sun row: sunrise, length of daylight, sunset
-        val daylightMinutes = (today.daylightSeconds / 60).roundToInt()
+        // Rounded to the nearest minute, like the prayer times, so sunset matches Maghrib
+        val daylightMinutes = (sun.daylight.seconds + 30) / 60
         EventRow(
             startIcon = { SunEventIcon(rising = true) },
-            startText = sunrise.format(hourMinute),
+            startText = sunrise.plusSeconds(30).format(hourMinute),
             middleIcon = { DaylightIcon() },
             middleText = "%d:%02d".format(daylightMinutes / 60, daylightMinutes % 60),
             endIcon = { SunEventIcon(rising = false) },
-            endText = sunset.format(hourMinute)
+            endText = sunset.plusSeconds(30).format(hourMinute)
         )
         Spacer(Modifier.height(6.dp))
 
@@ -271,10 +254,6 @@ private fun MoonEventIcon(rising: Boolean, color: Color = DeskColors.TextDim) {
     }
 }
 
-@Composable
-private fun Location() {
-    Text("Dhaka", color = DeskColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-}
 
 /**
  * Horizon line, a thin dashed arc, dots where the sun and moon rise and set,
@@ -391,10 +370,6 @@ private fun DrawScope.drawMoon(center: Offset, radius: Float, fractionLit: Float
 @Composable
 fun SunMoonCardPreview() {
     SunMoonCard(
-        days = listOf(
-            DayWeather("2026-12-27", 26.0, 15.9, 3, 0, "2026-12-27T06:39", "2026-12-27T17:20", 38460.0, 5.1),
-            DayWeather("2026-12-28", 25.3, 16.9, 3, 0, "2026-12-28T06:39", "2026-12-28T17:21", 38520.0, 5.0),
-        ),
         now = LocalDateTime.of(2026, 12, 28, 8, 30),
         modifier = Modifier
             .background(DeskColors.Background)

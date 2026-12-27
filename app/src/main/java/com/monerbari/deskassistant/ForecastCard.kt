@@ -30,12 +30,7 @@ fun ForecastCard(days: List<DayWeather>, today: LocalDate, modifier: Modifier = 
     // Only days after today. Matching by date (not just dropping the first) keeps it right
     // between midnight and the next fetch, when the first saved day is already yesterday.
     val coming = days.filter { LocalDate.parse(it.date).isAfter(today) }.take(4)
-    DeskCard(
-        label = "Forecast",
-        labelColor = DeskColors.TextDim,
-        trailing = "Dhaka",
-        modifier = modifier
-    ) {
+    DeskCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

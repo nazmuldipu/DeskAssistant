@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.monerbari.deskassistant.ui.theme.DeskColors
@@ -30,6 +31,7 @@ private val CardShape = RoundedCornerShape(16.dp)
  * A rounded dark card with an optional small coloured label at the top,
  * an optional dim note on the right, and any content below.
  * With neither label nor note, the card is just the rounded box.
+ * [background], [borderColor] and [borderWidth] let a card stand out (the next meeting does).
  */
 @Composable
 fun DeskCard(
@@ -37,13 +39,16 @@ fun DeskCard(
     label: String? = null,
     labelColor: Color = DeskColors.TextDim,
     trailing: String? = null,
+    background: Color = DeskColors.Card,
+    borderColor: Color = DeskColors.Border,
+    borderWidth: Dp = 1.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = modifier
             .clip(CardShape)
-            .background(DeskColors.Card)
-            .border(1.dp, DeskColors.Border, CardShape)
+            .background(background)
+            .border(borderWidth, borderColor, CardShape)
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (label != null || trailing != null) {

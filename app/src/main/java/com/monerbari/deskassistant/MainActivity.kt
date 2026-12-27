@@ -189,6 +189,27 @@ fun DeskScreen(modifier: Modifier = Modifier) {
         return
     }
 
+    // Night view, 22:00 until Fajr. A tap shows the full Home page for 2 minutes.
+    var awakeUntil by remember { mutableStateOf(java.time.LocalDateTime.MIN) }
+    val nextMeeting = meetings.firstOrNull { it.end.isAfter(minute) }
+    // A meeting within 10 minutes (or running) needs the full card, so it wakes the screen
+    val meetingSoon = nextMeeting != null &&
+            java.time.Duration.between(minute, nextMeeting.start).toMinutes() < 10
+    val showNight = isNightTime(minute) &&
+            session == null &&
+            !meetingSoon &&
+            !minute.isBefore(awakeUntil)
+    if (showNight) {
+        NightScreen(
+            time = time,
+            now = minute,
+            meeting = nextMeeting,
+            onWake = { awakeUntil = minute.plusMinutes(2) },
+            modifier = modifier
+        )
+        return
+    }
+
     // Whole screen: clock block on the left, cards on the right
     Row(
         modifier = modifier
@@ -259,13 +280,10 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            FocusCard(
-                now = minute,
+            PrayerCard(now = minute, modifier = Modifier.fillMaxWidth())
+            FocusButtons(
                 onStart = startSession,
-                onOpenOffice = { page = Page.Office },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
+                onOpenOffice = { page = Page.Office }
             )
             Row(
                 modifier = Modifier
@@ -274,7 +292,6 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 SunMoonCard(
-                    days = weather,
                     now = minute,
                     modifier = Modifier
                         .weight(1f)

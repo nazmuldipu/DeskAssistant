@@ -20,8 +20,9 @@ object DeskColors {
 
     // Text
     val Text = Color(0xFFF2F2F2)
-    val TextDim = Color(0xFF9A9AA0)
-    val TextFaint = Color(0xFF4A4A52)
+    // Raised a step so secondary text stays readable on the dimmed LCD at night
+    val TextDim = Color(0xFFB0B0B8)
+    val TextFaint = Color(0xFF70707A)
 
     // Card labels and accents
     val Pink = Color(0xFFF472B6)
@@ -31,6 +32,14 @@ object DeskColors {
     val Rain = Color(0xFF64B5F6)
     val Weekend = Color(0xFFF87171)
     val Charging = Color(0xFF4ADE80)
+    // Prayer times: a calm teal, so the next prayer doesn't look like the pink focus buttons
+    val Prayer = Color(0xFF2DD4BF)
+    val PrayerTint = Color(0xFF112725)
+
+    // Night view: warm and muted on pure black, easy on the eyes in a dark room
+    val NightBackground = Color(0xFF000000)
+    val Night = Color(0xFFC8925A)
+    val NightDim = Color(0xFF8A6A4A)
 
     // Projects: accent for borders and text, tint for tile fills
     val Office = Color(0xFF60A5FA)
