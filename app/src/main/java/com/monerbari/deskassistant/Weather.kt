@@ -73,7 +73,8 @@ fun weatherDescription(code: Int): String = when (code) {
     else -> "—"
 }
 
-suspend fun fetchWeather(): Forecast = withContext(Dispatchers.IO) {
+/** Downloads the forecast and returns Open-Meteo's raw JSON text (so it can also be saved). */
+suspend fun downloadWeather(): String = withContext(Dispatchers.IO) {
     val url = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=${Dhaka.LAT}&longitude=${Dhaka.LON}" +
             "&current=temperature_2m,apparent_temperature,weather_code" +
@@ -85,11 +86,15 @@ suspend fun fetchWeather(): Forecast = withContext(Dispatchers.IO) {
     val connection = URL(url).openConnection() as HttpURLConnection
     connection.connectTimeout = 15_000
     connection.readTimeout = 15_000
-    val text = try {
+    try {
         connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
     }
+}
+
+/** Turns Open-Meteo's JSON text into a [Forecast]. */
+fun parseForecast(text: String): Forecast {
     val json = JSONObject(text)
 
     val now = json.getJSONObject("current")
@@ -122,5 +127,5 @@ suspend fun fetchWeather(): Forecast = withContext(Dispatchers.IO) {
             uvMax = uv.optDouble(i, 0.0)
         )
     }
-    Forecast(current, days)
+    return Forecast(current, days)
 }

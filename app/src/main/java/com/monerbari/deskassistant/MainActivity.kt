@@ -37,6 +37,7 @@ import com.monerbari.deskassistant.ui.theme.DeskAssistantTheme
 import com.monerbari.deskassistant.ui.theme.DeskColors
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +67,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun DeskScreen(modifier: Modifier = Modifier) {
-    val activity = LocalContext.current as? android.app.Activity
+    val context = LocalContext.current
+    val activity = context as? android.app.Activity
     var lastLevel by remember { mutableFloatStateOf(-1f) }
     val formatter = remember {
         java.time.format.DateTimeFormatter.ofPattern("HH:mm")
@@ -84,8 +86,19 @@ fun DeskScreen(modifier: Modifier = Modifier) {
     var minute by remember {
         mutableStateOf(java.time.LocalDateTime.now().withSecond(0).withNano(0))
     }
-    var forecast by remember { mutableStateOf<Forecast?>(null) }
+    // Start with the last saved forecast, so the screen isn't blank while the network catches up
+    val weatherCache = remember { WeatherCache(context) }
+    var forecast by remember { mutableStateOf(weatherCache.load()) }
+    var weatherFrom by remember { mutableStateOf(weatherCache.savedAt()) }
     val weather = forecast?.days.orEmpty()
+    // Network warning: shown if there's no fresh weather 10 s after start, or a later fetch fails
+    var lastFetchOk by remember { mutableStateOf(false) }
+    var startupWaitOver by remember { mutableStateOf(false) }
+    val showNetworkError = startupWaitOver && !lastFetchOk
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(10.seconds)
+        startupWaitOver = true
+    }
     LaunchedEffect(Unit) {
         while (true) {
             val now = java.time.LocalTime.now()
@@ -110,12 +123,17 @@ fun DeskScreen(modifier: Modifier = Modifier) {
         var retryMinutes = 1L
         while (true) {
             val waitMinutes = try {
-                forecast = fetchWeather()
+                val json = downloadWeather()
+                forecast = parseForecast(json)
+                weatherCache.save(json)
+                weatherFrom = java.time.LocalDateTime.now()
+                lastFetchOk = true
                 android.util.Log.d("Weather", "got $forecast")
                 retryMinutes = 1
                 60L
             } catch (e: Exception) {
                 android.util.Log.e("Weather", "failed, retrying in $retryMinutes min", e)
+                lastFetchOk = false
                 val wait = retryMinutes
                 retryMinutes = minOf(retryMinutes * 2, 15)
                 wait
@@ -159,6 +177,11 @@ fun DeskScreen(modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(16.dp))
                 NowWeather(current = current, today = today)
             }
+
+            if (showNetworkError) {
+                Spacer(Modifier.height(12.dp))
+                NetworkWarning(savedAt = weatherFrom)
+            }
         }
 
         // Right: Focus card on top, Sun & Moon and Forecast below
@@ -199,6 +222,19 @@ fun DeskScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** A small orange line saying the weather couldn't be updated, and how old the shown weather is. */
+@Composable
+private fun NetworkWarning(savedAt: java.time.LocalDateTime?) {
+    val text = when {
+        savedAt == null -> "⚠ No network · no weather yet"
+        savedAt.toLocalDate() == java.time.LocalDate.now() ->
+            "⚠ No network · weather from ${savedAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}"
+        else ->
+            "⚠ No network · weather from ${savedAt.format(java.time.format.DateTimeFormatter.ofPattern("EEE HH:mm"))}"
+    }
+    Text(text, color = DeskColors.Orange, fontSize = 13.sp)
 }
 
 @Preview(widthDp = 800, heightDp = 360, showBackground = true)
