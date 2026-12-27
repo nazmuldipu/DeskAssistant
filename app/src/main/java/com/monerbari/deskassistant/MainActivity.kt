@@ -6,12 +6,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,13 +28,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.monerbari.deskassistant.ui.theme.DeskAssistantTheme
+import com.monerbari.deskassistant.ui.theme.DeskColors
 import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
@@ -62,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun DeskScreen(modifier: Modifier = Modifier) {
-    val activity = LocalContext.current as android.app.Activity
+    val activity = LocalContext.current as? android.app.Activity
     var lastLevel by remember { mutableFloatStateOf(-1f) }
     val formatter = remember {
         java.time.format.DateTimeFormatter.ofPattern("HH:mm")
@@ -71,7 +75,7 @@ fun DeskScreen(modifier: Modifier = Modifier) {
         mutableStateOf(java.time.LocalTime.now().format(formatter))
     }
     val dateFormatter = remember {
-        java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM")
+        java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")
     }
     var date by remember {
         mutableStateOf(java.time.LocalDate.now().format(dateFormatter))
@@ -85,7 +89,7 @@ fun DeskScreen(modifier: Modifier = Modifier) {
 
             val night = now.hour !in 9..<18
             val level = if (night) 0.05f else 0.2f
-            if (level != lastLevel) {
+            if (level != lastLevel && activity != null) {
                 activity.window.attributes = activity.window.attributes.apply {
                     screenBrightness = level
                 }
@@ -106,50 +110,97 @@ fun DeskScreen(modifier: Modifier = Modifier) {
             kotlinx.coroutines.delay((60 * 60 * 1000L).milliseconds)
         }
     }
-    Box(
+    // Whole screen: clock block on the left, cards on the right
+    Row(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
-        contentAlignment = Alignment.Center
+            .background(DeskColors.Background)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Left: clock block (no card)
+        Column(
+            modifier = Modifier
+                .width(288.dp)
+                .fillMaxHeight()
+                .padding(start = 12.dp, top = 8.dp)
+        ) {
             Text(
                 text = time,
-                fontSize = 64.sp,
-                lineHeight = 68.sp,
-                color = Color(0xFFE0E0E0)
+                fontSize = 104.sp,
+                lineHeight = 104.sp,
+                fontWeight = FontWeight.Thin,
+                maxLines = 1,
+                color = DeskColors.Text
             )
             Text(
                 text = date,
                 fontSize = 20.sp,
-                color = Color(0xFF9E9E9E)
+                color = DeskColors.Text
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                weather.forEach { day ->
-                    val dayName = java.time.LocalDate.parse(day.date)
-                        .format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(dayName, color = Color(0xFF9E9E9E), fontSize = 14.sp)
-                        Text(weatherIcon(day.code), fontSize = 20.sp)
+
+            // Today's weather; current temperature and description come in step 8
+            val today = weather.firstOrNull()
+            if (today != null) {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(weatherIcon(today.code), fontSize = 28.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Dhaka", color = DeskColors.Text, fontSize = 14.sp)
                         Text(
-                            "${day.max.toInt()}° / ${day.min.toInt()}°",
-                            color = Color(0xFFE0E0E0),
-                            fontSize = 13.sp
+                            "↑${today.max.toInt()}° ↓${today.min.toInt()}°",
+                            color = DeskColors.TextDim,
+                            fontSize = 12.sp
                         )
                     }
                 }
             }
         }
 
+        // Right: Focus card on top, Sun & Moon and Forecast below
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            DeskCard(
+                label = "Focus",
+                labelColor = DeskColors.Pink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+            ) {
+                Text("Project tiles and start buttons", color = DeskColors.TextDim, fontSize = 13.sp)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DeskCard(
+                    label = "Sun & Moon",
+                    labelColor = DeskColors.Amber,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    Text("Sunrise and sunset arc", color = DeskColors.TextDim, fontSize = 13.sp)
+                }
+                ForecastCard(
+                    days = weather,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 800, heightDp = 360, showBackground = true)
 @Composable
 fun DeskScreenPreview() {
     DeskAssistantTheme {
