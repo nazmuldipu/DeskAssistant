@@ -131,3 +131,9 @@ To use another city, change these values. The prayer calculation settings live i
 
 - Weather data from [Open-Meteo](https://open-meteo.com)
 - Prayer time algorithm from [PrayTimes.org](http://praytimes.org)
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
